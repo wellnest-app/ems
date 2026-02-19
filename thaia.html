@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SolarFlow — Energy Monitor v2.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060a14;--card:#111827;--card2:#162033;--border:#1e293b;--borderg:rgba(59,130,246,.15);
+  --t1:#f1f5f9;--t2:#94a3b8;--t3:#64748b;
+  --solar:#f59e0b;--solarg:rgba(245,158,11,.3);--inv:#f97316;
+  --grid:#3b82f6;--gridg:rgba(59,130,246,.3);
+  --batt:#10b981;--battg:rgba(16,185,129,.3);
+  --cons:#8b5cf6;--consg:rgba(139,92,246,.3);
+  --ev:#06b6d4;--evg:rgba(6,182,212,.3);
+  --ok:#10b981;--warn:#f59e0b;--err:#ef4444;
+  --r:16px;--tr:.3s cubic-bezier(.4,0,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px;scroll-behavior:smooth}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--t1);min-height:100dvh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+.mono{font-family:'JetBrains Mono',monospace}
+.app{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:12px}
+
+/* === Header === */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;margin-bottom:10px;background:var(--card);border:1px solid var(--border);border-radius:var(--r)}
+.hdr-b{display:flex;align-items:center;gap:10px}
+.hdr-logo{width:36px;height:36px;background:linear-gradient(135deg,var(--solar),#f97316);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 20px var(--solarg);animation:pulse 3s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 20px var(--solarg)}50%{box-shadow:0 0 35px var(--solarg),0 0 60px rgba(245,158,11,.12)}}
+.hdr-t{font-size:1.2rem;font-weight:700;background:linear-gradient(135deg,var(--solar),#fbbf24);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hdr-s{font-size:.68rem;color:var(--t3);letter-spacing:2px;text-transform:uppercase}
+.hdr-r{display:flex;align-items:center;gap:14px}
+.hdr-st{display:flex;align-items:center;gap:5px;font-size:.78rem;color:var(--ok)}
+.sd{width:7px;height:7px;background:var(--ok);border-radius:50%;animation:bk 2s ease-in-out infinite}
+@keyframes bk{0%,100%{opacity:1}50%{opacity:.4}}
+.hdr-ck{font-family:'JetBrains Mono',monospace;font-size:.82rem;color:var(--t2)}
+
+/* === Time Control Bar === */
+.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;margin-bottom:10px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);font-size:.75rem}
+.tbar-btn{padding:5px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--t2);cursor:pointer;font-family:'Outfit',sans-serif;font-size:.72rem;transition:var(--tr);display:flex;align-items:center;gap:4px}
+.tbar-btn:hover,.tbar-btn.active{border-color:var(--solar);color:var(--solar)}
+.tbar-btn.active{background:rgba(245,158,11,.1)}
+.tbar-slider{flex:1;min-width:120px;-webkit-appearance:none;appearance:none;height:4px;background:var(--border);border-radius:2px;outline:none;cursor:pointer}
+.tbar-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--solar);cursor:pointer;box-shadow:0 0 8px var(--solarg)}
+.tbar-time{font-family:'JetBrains Mono',monospace;font-size:.85rem;color:var(--solar);min-width:42px;text-align:center}
+.tbar-lbl{color:var(--t3);font-size:.68rem}
+.tbar-sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.scenario-btns{display:flex;gap:4px;flex-wrap:wrap}
+
+/* === Dashboard Grid === */
+.dash{display:grid;grid-template-columns:1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;position:relative;overflow:hidden;transition:var(--tr)}
+.card:hover{border-color:var(--borderg)}
+.ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.ct{font-size:.78rem;font-weight:500;color:var(--t3);text-transform:uppercase;letter-spacing:1.5px}
+
+/* === Weather === */
+.wc{display:flex;align-items:center;justify-content:space-between}
+.wl{display:flex;flex-direction:column;gap:3px}
+.wloc{font-size:.82rem;color:var(--t2)}
+.wtmp{font-size:2.1rem;font-weight:700}
+.wdsc{font-size:.78rem;color:var(--t3)}
+.wsyn{font-size:.68rem;color:var(--t3);margin-top:3px}
+.wico{font-size:50px;filter:drop-shadow(0 0 16px rgba(245,200,66,.3));animation:wf 4s ease-in-out infinite}
+@keyframes wf{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+/* === House SVG === */
+.house-w{width:100%;max-width:750px;margin:0 auto}
+.house-svg{width:100%;height:auto;display:block}
+
+/* Flow lines */
+.fl-base{fill:none;stroke-width:2.5;opacity:.12;stroke-linecap:round;stroke-linejoin:round}
+.fl-anim{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:6 18;filter:url(#glo)}
+.fls{stroke:var(--solar)}.fla{stroke:var(--cons)}.flb{stroke:var(--batt)}.flg{stroke:var(--grid)}.fle{stroke:var(--ev)}
+.fas{stroke:var(--solar);animation:ef 1.6s linear infinite}
+.faa{stroke:var(--cons);animation:ef 1.8s linear infinite}
+.fab{stroke:var(--batt);animation:ef 2.2s linear infinite}
+.fag{stroke:var(--grid);animation:ef 2s linear infinite}
+.fae{stroke:var(--ev);animation:ef 1.9s linear infinite}
+@keyframes ef{0%{stroke-dashoffset:48}100%{stroke-dashoffset:0}}
+
+/* SVG text */
+.svl{font-family:'Outfit',sans-serif;font-size:10px;fill:var(--t3);font-weight:500}
+.svv{font-family:'JetBrains Mono',monospace;font-weight:600}
+.svc{font-family:'Outfit',sans-serif;font-size:9px;fill:var(--t3)}
+
+/* === Stats === */
+.sg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.sc{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px;position:relative;overflow:hidden;transition:var(--tr)}
+.sc:hover{transform:translateY(-2px);border-color:var(--borderg)}
+.sc::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px}
+.sc.s1::after{background:linear-gradient(90deg,var(--solar),transparent)}
+.sc.s2::after{background:linear-gradient(90deg,var(--grid),transparent)}
+.sc.s3::after{background:linear-gradient(90deg,var(--batt),transparent)}
+.sc.s4::after{background:linear-gradient(90deg,var(--cons),transparent)}
+.sl{display:flex;align-items:center;gap:7px;font-size:.72rem;color:var(--t3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.sdt{width:7px;height:7px;border-radius:50%}
+.sv{font-family:'JetBrains Mono',monospace;font-size:1.5rem;font-weight:700;line-height:1;margin-bottom:3px}
+.su{font-size:.82rem;font-weight:400;color:var(--t3)}
+.ss{font-size:.72rem;color:var(--t3);margin-top:5px}
+.str{display:inline-flex;align-items:center;font-size:.68rem;padding:2px 5px;border-radius:3px;font-weight:500}
+.tu{background:rgba(16,185,129,.15);color:var(--ok)}
+.td{background:rgba(239,68,68,.15);color:var(--err)}
+.bg{width:100%;height:7px;background:var(--bg);border-radius:3px;overflow:hidden;margin-top:8px}
+.bf{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--batt),#34d399);transition:width 1s ease}
+
+/* === Summary === */
+.smr{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.smi{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px;text-align:center}
+.smico{font-size:18px;margin-bottom:4px}
+.smv{font-family:'JetBrains Mono',monospace;font-size:1.1rem;font-weight:600}
+.sml{font-size:.68rem;color:var(--t3);margin-top:2px}
+
+/* === Chart === */
+.ccrd{min-height:300px}
+.ctabs{display:flex;gap:3px;background:var(--bg);border-radius:7px;padding:2px;width:fit-content}
+.ctab{padding:5px 12px;border-radius:5px;font-size:.72rem;font-weight:500;color:var(--t3);cursor:pointer;border:none;background:none;font-family:'Outfit',sans-serif;transition:var(--tr)}
+.ctab.active{background:var(--card2);color:var(--t1)}
+.cbox{width:100%;height:230px;margin-top:6px}
+
+/* === Alerts === */
+.alist{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto}
+.alist::-webkit-scrollbar{width:3px}
+.alist::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.ai{display:flex;align-items:flex-start;gap:8px;padding:9px;border-radius:8px;background:var(--bg)}
+.adot{width:7px;height:7px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.adot.critical{background:var(--err);box-shadow:0 0 6px rgba(239,68,68,.5)}
+.adot.warning{background:var(--warn);box-shadow:0 0 6px rgba(245,158,11,.5)}
+.adot.info{background:var(--ok);box-shadow:0 0 6px rgba(16,185,129,.5)}
+.atitle{font-size:.78rem;font-weight:500;margin-bottom:1px}
+.atime{font-size:.68rem;color:var(--t3)}
+
+/* === SysInfo === */
+.syg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.syi{display:flex;flex-direction:column;gap:1px}
+.syl{font-size:.68rem;color:var(--t3);text-transform:uppercase;letter-spacing:1px}
+.syv{font-size:.82rem;font-weight:500}
+
+/* === Pulse === */
+.vf{animation:vfl .6s ease}
+@keyframes vfl{0%{opacity:1}30%{opacity:.35}100%{opacity:1}}
+
+/* === Responsive === */
+@media(min-width:640px){html{font-size:14px}.app{padding:16px}.sg{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:1024px){
+  html{font-size:15px}.app{padding:20px}
+  .dash{grid-template-columns:1fr 1.8fr 1fr;gap:14px}
+  .z-w{grid-column:1;grid-row:1}.z-f{grid-column:2;grid-row:1/3}.z-a{grid-column:3;grid-row:1/3}
+  .z-s{grid-column:1/4;grid-row:3}.z-m{grid-column:1/4;grid-row:4}
+  .z-c{grid-column:1/3;grid-row:5}.z-i{grid-column:3;grid-row:5}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Header -->
+<header class="hdr">
+  <div class="hdr-b"><div class="hdr-logo">☀</div><div><div class="hdr-t">SolarFlow</div><div class="hdr-s">Energy Monitor</div></div></div>
+  <div class="hdr-r"><div class="hdr-st"><span class="sd"></span>Online</div><div class="hdr-ck mono" id="ck">--:--:--</div></div>
+</header>
+
+<!-- Time Control Bar -->
+<div class="tbar" id="tbar">
+  <button class="tbar-btn" id="btnPlay" onclick="togglePlay()" title="Play/Pause">▶ Play</button>
+  <div class="tbar-sep"></div>
+  <span class="tbar-lbl">Speed:</span>
+  <button class="tbar-btn active" data-spd="1" onclick="setSpd(this)">1x</button>
+  <button class="tbar-btn" data-spd="10" onclick="setSpd(this)">10x</button>
+  <button class="tbar-btn" data-spd="60" onclick="setSpd(this)">60x</button>
+  <div class="tbar-sep"></div>
+  <span class="tbar-time" id="simTime">12:00</span>
+  <input type="range" class="tbar-slider" id="tSlider" min="0" max="1439" value="720" oninput="onSlider(this)">
+  <div class="tbar-sep"></div>
+  <div class="scenario-btns">
+    <button class="tbar-btn" onclick="scenario('sunny')" title="แดดจัด">☀️ แดดจัด</button>
+    <button class="tbar-btn" onclick="scenario('cloudy')" title="มีเมฆ">⛅ เมฆ</button>
+    <button class="tbar-btn" onclick="scenario('rain')" title="ฝนตก">🌧️ ฝน</button>
+    <button class="tbar-btn" onclick="scenario('night')" title="กลางคืน">🌙 คืน</button>
+    <button class="tbar-btn" onclick="scenario('outage')" title="ไฟดับ">⚡ ไฟดับ</button>
+  </div>
+</div>
+
+<div class="dash">
+
+<!-- Weather -->
+<div class="card z-w">
+  <div class="ch"><span class="ct">สภาพอากาศ</span></div>
+  <div class="wc">
+    <div class="wl">
+      <div class="wloc">อุดรธานี, ประเทศไทย</div>
+      <div class="wtmp"><span id="wT">--</span>°C</div>
+      <div class="wdsc" id="wD">กำลังโหลด...</div>
+      <div class="wsyn">Last sync: <span id="wS">--</span></div>
+    </div>
+    <div class="wico" id="wI">☀️</div>
+  </div>
+</div>
+
+<!-- ===== HOUSE CROSS-SECTION (Redesigned) ===== -->
+<div class="card z-f" style="padding:14px 10px">
+  <div class="ch">
+    <span class="ct">Power Flow</span>
+    <div style="display:flex;gap:10px">
+      <span style="display:flex;align-items:center;gap:3px;font-size:.68rem;color:var(--t3)"><span style="width:7px;height:2px;background:var(--solar);display:inline-block;border-radius:1px"></span>Active</span>
+      <span style="display:flex;align-items:center;gap:3px;font-size:.68rem;color:var(--t3)"><span style="width:7px;height:2px;background:var(--t3);opacity:.3;display:inline-block;border-radius:1px"></span>Idle</span>
+    </div>
+  </div>
+  <div class="house-w">
+    <svg class="house-svg" viewBox="0 0 800 530" preserveAspectRatio="xMidYMid meet" id="hSvg">
+      <defs>
+        <filter id="glo"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glo2"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" id="sky1" stop-color="#0c1a30"/><stop offset="100%" id="sky2" stop-color="#060a14"/></linearGradient>
+        <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#111827"/><stop offset="100%" stop-color="#0d1117"/></linearGradient>
+        <linearGradient id="gRoof" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient>
+        <linearGradient id="gGrnd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0d1f0d"/><stop offset="100%" stop-color="#091409"/></linearGradient>
+        <linearGradient id="gPnl" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e3a5f"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>
+      </defs>
+
+      <!-- === Sky === -->
+      <rect id="skyBg" x="0" y="0" width="800" height="420" fill="url(#gSky)"/>
+
+      <!-- Sun/Moon (จะถูก JS ย้ายตามเวลา) -->
+      <circle id="sunC" cx="400" cy="60" r="28" fill="#fbbf24" opacity="0.9" filter="url(#glo2)"/>
+      <!-- Sun rays -->
+      <g id="sunRays" opacity="0.5">
+        <line x1="400" y1="20" x2="400" y2="5" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+        <line x1="430" y1="35" x2="442" y2="22" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+        <line x1="440" y1="60" x2="455" y2="60" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+        <line x1="370" y1="35" x2="358" y2="22" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+        <line x1="360" y1="60" x2="345" y2="60" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+      </g>
+
+      <!-- Stars (กลางคืน) -->
+      <g id="starsG" opacity="0">
+        <circle cx="80" cy="40" r="1.2" fill="white"/><circle cx="200" cy="25" r="1" fill="white"/>
+        <circle cx="320" cy="50" r="0.8" fill="white"/><circle cx="500" cy="30" r="1.3" fill="white"/>
+        <circle cx="620" cy="55" r="1" fill="white"/><circle cx="720" cy="35" r="0.9" fill="white"/>
+        <circle cx="150" cy="70" r="0.7" fill="white"/><circle cx="680" cy="15" r="1.1" fill="white"/>
+      </g>
+
+      <!-- === Ground === -->
+      <rect x="0" y="415" width="800" height="115" fill="url(#gGrnd)"/>
+      <line x1="0" y1="415" x2="800" y2="415" stroke="#1a3a1a" stroke-width="1.5"/>
+
+      <!-- === House === -->
+      <!-- Foundation -->
+      <rect x="148" y="408" width="414" height="12" fill="#1a1a2e" stroke="#2d3a4f" stroke-width="1" rx="2"/>
+
+      <!-- Walls -->
+      <rect x="155" y="175" width="400" height="233" fill="url(#gWall)" stroke="#2d3a4f" stroke-width="1.5" rx="2"/>
+
+      <!-- Floor line (ชั้นบน/ล่าง) -->
+      <line x1="155" y1="290" x2="555" y2="290" stroke="#2d3a4f" stroke-width="1" stroke-dasharray="4,3"/>
+
+      <!-- === Roof === -->
+      <polygon points="130,175 355,58 580,175" fill="url(#gRoof)" stroke="#334155" stroke-width="1.5"/>
+
+      <!-- === Solar Panels — แนบหลังคาถูกต้อง === -->
+      <!-- หลังคาซ้าย slope: (130,175)→(355,58) angle≈-27.5° -->
+      <!-- หลังคาขวา slope: (355,58)→(580,175) angle≈+27.5° -->
+      <!-- วาง panel เป็น parallelogram แนบ slope -->
+      <g id="panelsG">
+        <!-- ซ้าย 3 แผง -->
+        <rect x="168" y="148" width="55" height="18" rx="2" fill="url(#gPnl)" stroke="#3b82f6" stroke-width=".8" transform="rotate(-27.5,195.5,157)"/>
+        <rect x="228" y="124" width="55" height="18" rx="2" fill="url(#gPnl)" stroke="#3b82f6" stroke-width=".8" transform="rotate(-27.5,255.5,133)"/>
+        <rect x="288" y="99" width="55" height="18" rx="2" fill="url(#gPnl)" stroke="#3b82f6" stroke-width=".8" transform="rotate(-27.5,315.5,108)"/>
+        <!-- ขวา 3 แผง -->
+        <rect x="370" y="99" width="55" height="18" rx="2" fill="url(#gPnl)" stroke="#3b82f6" stroke-width=".8" transform="rotate(27.5,397.5,108)"/>
+        <rect x="430" y="124" width="55" height="18" rx="2" fill="url(#gPnl)" stroke="#3b82f6" stroke-width=".8" transform="rotate(27.5,457.5,133)"/>
+        <rect x="490" y="148" width="55" height="18" rx="2" fill="url(#gPnl)" stroke="#3b82f6" stroke-width=".8" transform="rotate(27.5,517.5,157)"/>
+      </g>
+      <!-- Solar panel glow (ตาม production) -->
+      <polygon id="panelGlow" points="130,175 355,58 580,175" fill="none" stroke="var(--solar)" stroke-width="1" opacity="0" filter="url(#glo)"/>
+
+      <!-- Sun rays hitting panels -->
+      <g id="sunBeams" opacity="0">
+        <line x1="250" y1="58" x2="210" y2="140" stroke="#fbbf24" stroke-width="1" opacity=".3" stroke-dasharray="3,5"/>
+        <line x1="350" y1="40" x2="320" y2="110" stroke="#fbbf24" stroke-width="1" opacity=".3" stroke-dasharray="3,5"/>
+        <line x1="450" y1="58" x2="480" y2="140" stroke="#fbbf24" stroke-width="1" opacity=".3" stroke-dasharray="3,5"/>
+      </g>
+
+      <!-- === Windows ชั้นบน === -->
+      <rect id="win1" x="185" y="200" width="50" height="50" rx="3" fill="#0c1a2e" stroke="#334155" stroke-width="1"/>
+      <line x1="210" y1="200" x2="210" y2="250" stroke="#334155" stroke-width=".5"/>
+      <line x1="185" y1="225" x2="235" y2="225" stroke="#334155" stroke-width=".5"/>
+      <rect id="win1g" x="185" y="200" width="50" height="50" rx="3" fill="#fbbf24" opacity="0"/>
+
+      <rect id="win2" x="330" y="200" width="50" height="50" rx="3" fill="#0c1a2e" stroke="#334155" stroke-width="1"/>
+      <line x1="355" y1="200" x2="355" y2="250" stroke="#334155" stroke-width=".5"/>
+      <line x1="330" y1="225" x2="380" y2="225" stroke="#334155" stroke-width=".5"/>
+      <rect id="win2g" x="330" y="200" width="50" height="50" rx="3" fill="#fbbf24" opacity="0"/>
+
+      <rect id="win3" x="475" y="200" width="50" height="50" rx="3" fill="#0c1a2e" stroke="#334155" stroke-width="1"/>
+      <line x1="500" y1="200" x2="500" y2="250" stroke="#334155" stroke-width=".5"/>
+      <line x1="475" y1="225" x2="525" y2="225" stroke="#334155" stroke-width=".5"/>
+      <rect id="win3g" x="475" y="200" width="50" height="50" rx="3" fill="#fbbf24" opacity="0"/>
+
+      <!-- === Door ชั้นล่าง === -->
+      <rect x="335" y="325" width="38" height="82" rx="3" fill="#0a0f1a" stroke="#334155" stroke-width="1"/>
+      <circle cx="365" cy="370" r="2.5" fill="#64748b"/>
+
+      <!-- === อุปกรณ์ชั้นบน (แนว ceiling y=185~190) === -->
+      <text x="210" y="272" text-anchor="middle" font-size="16">❄️</text>
+      <text x="210" y="285" text-anchor="middle" class="svc" fill="var(--cons)">AC</text>
+
+      <text x="355" y="272" text-anchor="middle" font-size="14">📺</text>
+      <text x="355" y="285" text-anchor="middle" class="svc" fill="var(--cons)">TV</text>
+
+      <text x="500" y="272" text-anchor="middle" font-size="16">💡</text>
+      <text x="500" y="285" text-anchor="middle" class="svc" fill="var(--cons)">Light</text>
+
+      <!-- === อุปกรณ์ชั้นล่าง === -->
+      <!-- Inverter (ซ้ายล่าง ชิดผนัง) -->
+      <rect id="invBox" x="170" y="330" width="55" height="40" rx="4" fill="#1a1a2e" stroke="var(--inv)" stroke-width="1.5"/>
+      <text x="197" y="348" text-anchor="middle" font-size="16">⚡</text>
+      <text x="197" y="362" text-anchor="middle" class="svc" fill="var(--inv)">Inverter</text>
+
+      <!-- Battery (ขวาล่าง ชิดผนัง) -->
+      <rect x="480" y="330" width="55" height="40" rx="4" fill="#1a1a2e" stroke="var(--batt)" stroke-width="1.5"/>
+      <text x="507" y="348" text-anchor="middle" font-size="16">🔋</text>
+      <text x="507" y="362" text-anchor="middle" class="svc" fill="var(--batt)">Battery</text>
+      <!-- Battery level bar -->
+      <rect x="485" y="372" width="45" height="4" rx="2" fill="#1e293b"/>
+      <rect id="svgBF" x="485" y="372" width="23" height="4" rx="2" fill="var(--batt)"/>
+
+      <!-- === เสาไฟฟ้า (Grid) === -->
+      <rect x="678" y="95" width="7" height="325" fill="#3d2b1a" rx="1"/>
+      <rect x="655" y="108" width="53" height="4" fill="#3d2b1a" rx="1"/>
+      <circle cx="662" cy="108" r="4" fill="#64748b" stroke="#94a3b8" stroke-width=".8"/>
+      <circle cx="700" cy="108" r="4" fill="#64748b" stroke="#94a3b8" stroke-width=".8"/>
+      <!-- Meter box (จุดออกจากบ้าน) -->
+      <rect x="560" y="340" width="20" height="25" rx="2" fill="#1a1a2e" stroke="var(--grid)" stroke-width="1"/>
+      <text x="570" y="356" text-anchor="middle" font-size="7" fill="var(--grid)">kWh</text>
+
+      <!-- === EV Car === -->
+      <rect x="52" y="440" width="78" height="26" rx="9" fill="#0f172a" stroke="var(--ev)" stroke-width="1"/>
+      <rect x="68" y="428" width="40" height="15" rx="6" fill="#0f172a" stroke="var(--ev)" stroke-width=".8"/>
+      <circle cx="72" cy="468" r="6" fill="#0a0e1a" stroke="#475569" stroke-width="1.5"/>
+      <circle cx="110" cy="468" r="6" fill="#0a0e1a" stroke="#475569" stroke-width="1.5"/>
+      <!-- Charger plug -->
+      <rect x="132" y="448" width="7" height="10" rx="1.5" fill="#1a1a2e" stroke="var(--ev)" stroke-width=".8"/>
+
+      <!-- ======= WIRING (เดินตามผนัง/เพดาน) ======= -->
+
+      <!-- 1. DC: Solar→Inverter (ส้ม) — จากหลังคาลงตามผนังซ้ายด้านใน -->
+      <path id="w1b" class="fl-base fls" d="M220,170 L170,175 L170,330"/>
+      <path id="w1a" class="fl-anim fas" d="M220,170 L170,175 L170,330"/>
+
+      <!-- 2. AC bus: Inverter→เพดานชั้นบน (ม่วง) — ขึ้นตาม conduit ผนังซ้าย -->
+      <path id="w2b" class="fl-base fla" d="M197,330 L197,290 L180,290 L180,195"/>
+      <path id="w2a" class="fl-anim faa" d="M197,330 L197,290 L180,290 L180,195"/>
+
+      <!-- 3. AC→แอร์ (เพดานชั้นบน→ลงมาแอร์) -->
+      <path id="w3b" class="fl-base fla" d="M180,195 L210,195 L210,260"/>
+      <path id="w3a" class="fl-anim faa" d="M180,195 L210,195 L210,260"/>
+
+      <!-- 4. AC→TV (ต่อเพดาน→ลงมา TV) -->
+      <path id="w4b" class="fl-base fla" d="M210,195 L355,195 L355,260"/>
+      <path id="w4a" class="fl-anim faa" d="M210,195 L355,195 L355,260"/>
+
+      <!-- 5. AC→Light (ต่อเพดาน→ลงมาไฟ) -->
+      <path id="w5b" class="fl-base fla" d="M355,195 L500,195 L500,258"/>
+      <path id="w5a" class="fl-anim faa" d="M355,195 L500,195 L500,258"/>
+
+      <!-- 6. Inverter→Battery (เขียว) — เดินตามพื้นชั้นล่าง -->
+      <path id="w6b" class="fl-base flb" d="M225,350 L480,350"/>
+      <path id="w6a" class="fl-anim fab" d="M225,350 L480,350"/>
+
+      <!-- 7. Inverter→Grid (ฟ้า) — เดินตามเพดานชั้นล่าง→ออก meter→เสาไฟ -->
+      <path id="w7b" class="fl-base flg" d="M225,338 L555,338 L570,340"/>
+      <path id="w7a" class="fl-anim fag" d="M225,338 L555,338 L570,340"/>
+      <!-- นอกบ้าน: Meter→เสาไฟ -->
+      <path id="w7ob" class="fl-base flg" d="M580,352 L620,352 L660,108"/>
+      <path id="w7oa" class="fl-anim fag" d="M580,352 L620,352 L660,108"/>
+
+      <!-- 8. Inverter→EV (ฟ้าเขียว) — ลงตามผนังซ้าย→ออกพื้น→EV -->
+      <path id="w8b" class="fl-base fle" d="M185,370 L170,370 L170,415 L139,450"/>
+      <path id="w8a" class="fl-anim fae" d="M185,370 L170,370 L170,415 L139,450"/>
+
+      <!-- ======= VALUE LABELS ======= -->
+      <text x="355" y="48" text-anchor="middle" class="svl" fill="var(--solar)">☀ Solar Panel</text>
+      <text x="355" y="76" text-anchor="middle" class="svv" font-size="13" fill="var(--solar)" id="xS">-- kW</text>
+
+      <text x="197" y="395" text-anchor="middle" class="svv" font-size="11" fill="var(--inv)" id="xI">-- kW</text>
+
+      <text x="355" y="188" text-anchor="middle" class="svl" fill="var(--cons)">🏠 Consumption</text>
+      <text x="440" y="188" text-anchor="middle" class="svv" font-size="11" fill="var(--cons)" id="xC">-- kW</text>
+
+      <text x="507" y="395" text-anchor="middle" class="svv" font-size="11" fill="var(--batt)" id="xB">-- kW</text>
+      <text x="507" y="406" text-anchor="middle" class="svc" fill="var(--batt)" id="xBP">--%</text>
+
+      <text x="681" y="88" text-anchor="middle" class="svl" fill="var(--grid)">🔌 Grid</text>
+      <text x="681" y="440" text-anchor="middle" class="svv" font-size="12" fill="var(--grid)" id="xG">-- kW</text>
+      <text x="681" y="452" text-anchor="middle" class="svc" fill="var(--t3)" id="xGD">--</text>
+
+      <text x="90" y="422" text-anchor="middle" class="svl" fill="var(--ev)">🚗 EV Charger</text>
+      <text x="90" y="492" text-anchor="middle" class="svv" font-size="12" fill="var(--ev)" id="xE">-- kW</text>
+
+    </svg>
+  </div>
+</div>
+
+<!-- Alerts -->
+<div class="card z-a">
+  <div class="ch"><span class="ct">การแจ้งเตือน (<span id="aN">0</span>)</span></div>
+  <div class="alist" id="aL"></div>
+</div>
+
+<!-- Stat Cards -->
+<div class="z-s"><div class="sg">
+  <div class="sc s1"><div class="sl"><span class="sdt" style="background:var(--solar);box-shadow:0 0 5px var(--solarg)"></span>Solar</div><div class="sv" style="color:var(--solar)"><span id="v1">--</span> <span class="su">kW</span></div><div class="ss">วันนี้: <span id="v1d" class="mono">--</span> kWh <span class="str tu" id="v1t">↑ --%</span></div></div>
+  <div class="sc s2"><div class="sl"><span class="sdt" style="background:var(--grid);box-shadow:0 0 5px var(--gridg)"></span>Grid</div><div class="sv" style="color:var(--grid)"><span id="v2">--</span> <span class="su">kW</span></div><div class="ss"><span id="v2dir">Export</span>: <span id="v2d" class="mono">--</span> kWh</div></div>
+  <div class="sc s3"><div class="sl"><span class="sdt" style="background:var(--batt);box-shadow:0 0 5px var(--battg)"></span>Battery</div><div class="sv" style="color:var(--batt)"><span id="v3">--</span> <span class="su">%</span></div><div class="bg"><div class="bf" id="v3f" style="width:0%"></div></div><div class="ss" style="margin-top:5px"><span id="v3s">--</span> · <span id="v3p" class="mono">--</span> kW</div></div>
+  <div class="sc s4"><div class="sl"><span class="sdt" style="background:var(--cons);box-shadow:0 0 5px var(--consg)"></span>Consumption</div><div class="sv" style="color:var(--cons)"><span id="v4">--</span> <span class="su">kW</span></div><div class="ss">วันนี้: <span id="v4d" class="mono">--</span> kWh <span class="str td" id="v4t">↓ --%</span></div></div>
+</div></div>
+
+<!-- Summary -->
+<div class="z-m"><div class="smr">
+  <div class="smi"><div class="smico">💰</div><div class="smv" style="color:var(--ok)">฿<span id="m1">--</span></div><div class="sml">รายได้วันนี้ (est.)</div></div>
+  <div class="smi"><div class="smico">🌿</div><div class="smv" style="color:var(--batt)"><span id="m2">--</span> <span style="font-size:.72rem">kg</span></div><div class="sml">CO₂ ลดได้วันนี้</div></div>
+  <div class="smi"><div class="smico">⚡</div><div class="smv" style="color:var(--solar)"><span id="m3">--</span><span style="font-size:.72rem">%</span></div><div class="sml">Self-consumption</div></div>
+</div></div>
+
+<!-- Chart -->
+<div class="card z-c ccrd">
+  <div class="ch"><span class="ct">Power &amp; Energy</span><div class="ctabs"><button class="ctab active" onclick="swT(this)">วันนี้</button><button class="ctab" onclick="swT(this)">สัปดาห์</button><button class="ctab" onclick="swT(this)">เดือน</button></div></div>
+  <div class="cbox" id="ec"></div>
+</div>
+
+<!-- SysInfo -->
+<div class="card z-i">
+  <div class="ch"><span class="ct">ข้อมูลระบบ</span></div>
+  <div class="syg">
+    <div class="syi"><span class="syl">แผง Solar</span><span class="syv">LONGi Hi-MO 6</span></div>
+    <div class="syi"><span class="syl">กำลังสูงสุด</span><span class="syv mono">10.0 kWp</span></div>
+    <div class="syi"><span class="syl">Inverter</span><span class="syv">Huawei SUN2000</span></div>
+    <div class="syi"><span class="syl">Battery</span><span class="syv mono">LUNA 15 kWh</span></div>
+    <div class="syi"><span class="syl">ติดตั้ง</span><span class="syv">12/06/2024</span></div>
+    <div class="syi"><span class="syl">Update</span><span class="syv mono">5s</span></div>
+  </div>
+</div>
+
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script>
+// ========================================================
+//  SolarFlow v2.1 — Redesigned House + Time Control
+// ========================================================
+function san(s){var d=document.createElement('div');d.textContent=String(s);return d.innerHTML}
+function lerp(a,b,t){return a+(b-a)*Math.min(t,1)}
+function clamp(v,l,h){return Math.max(l,Math.min(h,v))}
+
+// === State ===
+var G={
+  solarMax:10, battCap:15, battLvl:52, evOn:true,
+  cur:{pv:0,load:0,ev:0,bp:0,gp:0,inv:0},
+  tgt:{pv:0,load:0,ev:0,bp:0,gp:0,inv:0},
+  cloud:{f:1,tgt:1,dur:0},
+  acc:{pv:0,load:0,grid:0},
+  labels:[],dPV:[],dCons:[],dGrid:[],
+  // Time control
+  playing:true, speed:1, simMin:720, // 12:00
+  gridOff:false, // ไฟดับ scenario
+  scenarioCloud:null, // forced cloud
+  prevLoad:1.5,
+  count:0
+};
+
+// === Clock ===
+function tck(){document.getElementById('ck').textContent=new Date().toLocaleTimeString('th-TH',{hour12:false})}
+setInterval(tck,1000);tck();
+
+// === Time Control ===
+function togglePlay(){
+  G.playing=!G.playing;
+  var b=document.getElementById('btnPlay');
+  b.textContent=G.playing?'⏸ Pause':'▶ Play';
+  b.classList.toggle('active',G.playing);
+}
+function setSpd(el){
+  document.querySelectorAll('[data-spd]').forEach(function(b){b.classList.remove('active')});
+  el.classList.add('active');
+  G.speed=parseInt(el.dataset.spd);
+}
+function onSlider(el){
+  G.simMin=parseInt(el.value);
+  updateSimTimeDisplay();
+  tick();
+}
+function updateSimTimeDisplay(){
+  var h=Math.floor(G.simMin/60),m=G.simMin%60;
+  document.getElementById('simTime').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+  document.getElementById('tSlider').value=G.simMin;
+}
+function scenario(s){
+  if(s==='sunny'){G.scenarioCloud=1.0;G.gridOff=false;G.simMin=720}
+  else if(s==='cloudy'){G.scenarioCloud=0.5;G.gridOff=false;G.simMin=660}
+  else if(s==='rain'){G.scenarioCloud=0.2;G.gridOff=false;G.simMin=600}
+  else if(s==='night'){G.scenarioCloud=null;G.gridOff=false;G.simMin=1320}
+  else if(s==='outage'){G.gridOff=true;G.scenarioCloud=null;G.simMin=780}
+  updateSimTimeDisplay();
+  tick();
+}
+
+// === Solar ===
+function calcSolar(h,m){
+  if(h<6||h>=18)return 0;
+  var t=(h-6)+m/60;
+  var base=G.solarMax*Math.sin((t/12)*Math.PI)*1.02;
+  // Cloud
+  if(G.scenarioCloud!==null){G.cloud.f=lerp(G.cloud.f,G.scenarioCloud,0.3)}
+  else{
+    if(G.cloud.dur>0)G.cloud.dur--;
+    else if(Math.random()<0.08){G.cloud.tgt=0.3+Math.random()*0.4;G.cloud.dur=4+Math.floor(Math.random()*8)}
+    else G.cloud.tgt=1.0;
+    G.cloud.f=lerp(G.cloud.f,G.cloud.tgt,0.25);
+  }
+  return Math.max(0,(base+(Math.random()-0.5)*0.08*base)*G.cloud.f);
+}
+
+// === Consumption ===
+function calcCons(h){
+  var base=0.6;
+  if(h>=6&&h<9)base+=0.8;if(h>=11&&h<14)base+=1.2;
+  if(h>=17&&h<22)base+=1.8;if(h>=10&&h<16)base+=1.0;
+  var tgt=base+(Math.random()-0.5)*0.5;
+  G.prevLoad=lerp(G.prevLoad,tgt,0.3);
+  return Math.max(0.4,G.prevLoad);
+}
+
+// === Main Tick ===
+function tick(){
+  var h=Math.floor(G.simMin/60),m=G.simMin%60;
+  var pv=calcSolar(h,m), load=calcCons(h);
+  var ev=G.evOn?(0.3+Math.random()*0.8):0;
+  var totalD=load+ev, bp=0, gp=0, surplus=pv-totalD;
+
+  if(surplus>0){
+    var mr=3.5;if(G.battLvl>80)mr=3.5*(1-(G.battLvl-80)/25);
+    if(G.battLvl<100){bp=Math.min(surplus,mr);G.battLvl=Math.min(100,G.battLvl+(bp*5/3600)/G.battCap*100)}
+    gp=G.gridOff?0:-(surplus-bp);
+  }else{
+    var def=Math.abs(surplus);
+    var battAvail=(G.battLvl>10)?Math.min(def,3.5):0;
+    if(battAvail>0){bp=-battAvail;G.battLvl=Math.max(5,G.battLvl-(battAvail*5/3600)/G.battCap*100)}
+    var remaining=def-battAvail;
+    gp=G.gridOff?0:remaining;
+    // ถ้า Grid ดับ + Battery ไม่พอ → ลด actual load
+    if(G.gridOff&&remaining>0){
+      var available=pv+battAvail;
+      var ratio=available/totalD;
+      if(ratio<1){load=load*ratio;ev=ev*ratio;totalD=load+ev}
+    }
+  }
+  // Inverter = total AC throughput (ไม่ใช่แค่ Solar)
+  var inv=load+ev;
+
+  G.tgt={pv:pv,load:load,ev:ev,bp:bp,gp:gp,inv:inv};
+  G.cur.pv=lerp(G.cur.pv,G.tgt.pv,0.45);
+  G.cur.load=lerp(G.cur.load,G.tgt.load,0.45);
+  G.cur.ev=lerp(G.cur.ev,G.tgt.ev,0.45);
+  G.cur.bp=lerp(G.cur.bp,G.tgt.bp,0.45);
+  G.cur.gp=lerp(G.cur.gp,G.tgt.gp,0.45);
+  G.cur.inv=lerp(G.cur.inv,G.tgt.inv,0.45);
+
+  G.acc.pv+=pv*(5/3600);G.acc.load+=load*(5/3600);G.acc.grid+=Math.abs(gp)*(5/3600);
+
+  // --- SVG values ---
+  ue('xS',G.cur.pv.toFixed(2)+' kW');
+  ue('xI',G.cur.inv.toFixed(2)+' kW');
+  ue('xC',G.cur.load.toFixed(2)+' kW');
+  ue('xB',Math.abs(G.cur.bp).toFixed(2)+' kW');
+  ue('xBP',Math.round(G.battLvl)+'%');
+  ue('xG',Math.abs(G.cur.gp).toFixed(2)+' kW');
+  ue('xGD',gp<0?'Export ▲':gp>0.01?'Import ▼':'Idle');
+  ue('xE',G.cur.ev.toFixed(2)+' kW');
+
+  // SVG battery bar
+  var sbf=document.getElementById('svgBF');
+  if(sbf)sbf.setAttribute('width',String(45*(G.battLvl/100)));
+
+  // --- Stats ---
+  ue('v1',G.cur.pv.toFixed(2));ue('v2',Math.abs(G.cur.gp).toFixed(2));
+  ue('v3',Math.round(G.battLvl));ue('v4',G.cur.load.toFixed(2));
+  ue('v1d',G.acc.pv.toFixed(1));ue('v4d',G.acc.load.toFixed(1));
+  ue('v2d',G.acc.grid.toFixed(1));ue('v2dir',gp<0?'Export':'Import');
+  var vf=document.getElementById('v3f');if(vf)vf.style.width=G.battLvl+'%';
+  var vs=document.getElementById('v3s');
+  if(vs){if(bp>0.05)vs.textContent='⚡ Charging';else if(bp<-0.05)vs.textContent='🔌 Discharging';else vs.textContent='— Idle'}
+  ue('v3p',Math.abs(G.cur.bp).toFixed(2));
+  var t1=document.getElementById('v1t');if(t1){var p=Math.round(Math.random()*10+3);t1.className='str '+(pv>1?'tu':'td');t1.textContent=(pv>1?'↑ ':'↓ ')+p+'%'}
+  var t4=document.getElementById('v4t');if(t4)t4.textContent='↓ '+Math.round(Math.random()*6+1)+'%';
+
+  // Summary
+  ue('m1',(G.acc.pv*2.2).toFixed(0));ue('m2',(G.acc.pv*0.5).toFixed(1));
+  ue('m3',pv>0.1?Math.round((Math.min(load,pv)/pv)*100):0);
+
+  // --- Flow lines + dynamic color based on source ---
+  sf('w1a',pv>0.1,0);          // Solar→Inv
+  sf('w8a',ev>0.05,0);         // Inv→EV
+
+  // Battery ↔ Inverter (เขียว, reverse=discharge)
+  var battActive=Math.abs(bp)>0.05;
+  sf('w6a',battActive,bp<0);
+  // เพิ่มความสว่าง Battery line ตอน discharge
+  var w6el=document.getElementById('w6a');
+  if(w6el){w6el.style.strokeWidth=battActive&&bp<0?'4':'3';w6el.style.filter=battActive&&bp<0?'url(#glo2)':'url(#glo)'}
+
+  // Grid ↔ Inverter (ฟ้า, reverse=import)
+  sf('w7a',Math.abs(gp)>0.05&&!G.gridOff,gp>0);
+  sf('w7oa',Math.abs(gp)>0.05&&!G.gridOff,gp>0);
+
+  // AC lines สีเปลี่ยนตามแหล่งจ่ายหลัก
+  var acColor='var(--cons)'; // default ม่วง
+  if(pv>0.5&&pv>=Math.abs(bp)&&pv>=Math.abs(gp)) acColor='var(--solar)';        // Solar เป็นหลัก → ส้ม
+  else if(Math.abs(bp)>0.5&&bp<0) acColor='var(--batt)';                          // Battery discharge → เขียว
+  else if(Math.abs(gp)>0.5&&gp>0) acColor='var(--grid)';                          // Grid import → ฟ้า
+
+  ['w2a','w3a','w4a','w5a','w2b','w3b','w4b','w5b'].forEach(function(wid){
+    var wel=document.getElementById(wid);
+    if(wel) wel.style.stroke=acColor;
+  });
+
+  sf('w2a',load>0.1,0);        // Inv→AC bus
+  sf('w3a',load>0.1,0);        // AC→แอร์
+  sf('w4a',load>0.3,0);        // AC→TV
+  sf('w5a',load>0.2,0);        // AC→Light
+
+  // Inverter box glow ตามกำลังไฟที่ผ่าน
+  var invBox=document.getElementById('invBox');
+  if(invBox){
+    var invGlowOp=Math.min(0.6, (load+ev)/8);
+    invBox.style.filter=invGlowOp>0.1?'drop-shadow(0 0 8px rgba(249,115,22,'+invGlowOp+'))':'none';
+  }
+
+  // --- Day/Night visual ---
+  dayNight(h,m);
+
+  // --- Chart ---
+  var lbl=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+  addC(lbl,pv,load,Math.abs(gp));
+
+  // Weather
+  doW(h);doA(pv,G.battLvl,gp);ue('wS','just now');
+  G.count++;
+}
+
+function ue(id,v){var el=document.getElementById(id);if(!el)return;var s=String(v);if(el.textContent!==s){el.textContent=s;el.classList.add('vf');setTimeout(function(){el.classList.remove('vf')},600)}}
+function sf(id,on,rev){var el=document.getElementById(id);if(!el)return;el.style.opacity=on?'0.85':'0.05';el.style.animationDirection=rev?'reverse':'normal'}
+
+// === Day/Night ===
+function dayNight(h,m){
+  var t=h+m/60; // 0-24
+  // Sky gradient
+  var s1=document.getElementById('sky1'),s2=document.getElementById('sky2');
+  var sun=document.getElementById('sunC'),rays=document.getElementById('sunRays');
+  var beams=document.getElementById('sunBeams'),glow=document.getElementById('panelGlow');
+  var stars=document.getElementById('starsG');
+  var w1g=document.getElementById('win1g'),w2g=document.getElementById('win2g'),w3g=document.getElementById('win3g');
+
+  if(t>=6&&t<18){
+    // กลางวัน
+    var dayP=(t-6)/12; // 0→1
+    var blueness=Math.sin(dayP*Math.PI);
+
+    // สีฟ้าอ่อน interpolate
+    var r1=Math.round(lerp(12,30,blueness)),g1=Math.round(lerp(26,60,blueness)),b1=Math.round(lerp(48,120,blueness));
+    if(s1)s1.setAttribute('stop-color','rgb('+r1+','+g1+','+b1+')');
+    if(s2)s2.setAttribute('stop-color','rgb('+Math.round(r1*0.5)+','+Math.round(g1*0.5)+','+Math.round(b1*0.5)+')');
+
+    // Sun position (arc)
+    var sunAngle=dayP*Math.PI;
+    var sx=150+500*dayP, sy=200-150*Math.sin(sunAngle);
+    if(sun){sun.setAttribute('cx',sx);sun.setAttribute('cy',sy);sun.setAttribute('opacity',String(0.7+0.3*G.cloud.f))}
+    if(rays){rays.setAttribute('transform','translate('+(sx-400)+','+(sy-60)+')');rays.setAttribute('opacity',String(0.4*G.cloud.f))}
+
+    // Sun beams hitting panels
+    var beamOp=G.cloud.f*G.cur.pv/G.solarMax*0.6;
+    if(beams)beams.setAttribute('opacity',String(beamOp));
+    if(glow)glow.setAttribute('opacity',String(beamOp*0.8));
+    if(stars)stars.setAttribute('opacity','0');
+
+    // หน้าต่างไม่สว่างกลางวัน
+    var winOp=0;
+    if(w1g)w1g.setAttribute('opacity',winOp);
+    if(w2g)w2g.setAttribute('opacity',winOp);
+    if(w3g)w3g.setAttribute('opacity',winOp);
+  } else {
+    // กลางคืน
+    if(s1)s1.setAttribute('stop-color','#060a14');
+    if(s2)s2.setAttribute('stop-color','#030508');
+    if(sun)sun.setAttribute('opacity','0');
+    if(rays)rays.setAttribute('opacity','0');
+    if(beams)beams.setAttribute('opacity','0');
+    if(glow)glow.setAttribute('opacity','0');
+    if(stars)stars.setAttribute('opacity','0.7');
+
+    // หน้าต่างสว่าง (ไฟในบ้าน) — เฉพาะ 18:00-23:00
+    var winOp2=(t>=18&&t<23)?0.4:0;
+    if(w1g)w1g.setAttribute('opacity',String(winOp2));
+    if(w2g)w2g.setAttribute('opacity',String(winOp2*0.75));
+    if(w3g)w3g.setAttribute('opacity',String(winOp2*0.55));
+  }
+}
+
+// === Weather ===
+function doW(h){
+  var ts=[27,26,26,25,25,26,28,30,32,34,35,36,37,37,36,35,34,33,31,30,29,28,28,27];
+  ue('wT',ts[h]+Math.round((Math.random()-0.5)*2));
+  var ic=document.getElementById('wI'),dc=document.getElementById('wD');
+  if(h>=6&&h<18){
+    if(G.cloud.f>0.7){if(ic)ic.textContent='☀️';if(dc)dc.textContent='☀ แดดจัด'}
+    else if(G.cloud.f>0.4){if(ic)ic.textContent='⛅';if(dc)dc.textContent='⛅ มีเมฆบางส่วน'}
+    else{if(ic)ic.textContent='🌧️';if(dc)dc.textContent='🌧 ฝนตก'}
+  }else{if(ic)ic.textContent='🌙';if(dc)dc.textContent='🌙 กลางคืน'}
+  if(G.gridOff){if(dc)dc.textContent='⚡ ไฟดับ — Off-grid mode'}
+}
+
+// === Alerts ===
+function doA(pv,bl,gp){
+  var al=document.getElementById('aL');if(!al)return;
+  var now=String(Math.floor(G.simMin/60)).padStart(2,'0')+':'+String(G.simMin%60).padStart(2,'0');
+  var arr=[];
+  if(G.gridOff)arr.push({t:'critical',m:'⚡ Grid Failure — ใช้ Battery+Solar',d:now});
+  if(bl<20)arr.push({t:'warning',m:'Battery ต่ำ — '+Math.round(bl)+'%',d:now});
+  if(bl>=95)arr.push({t:'info',m:'Battery เกือบเต็ม',d:now});
+  if(pv<0.5&&G.count>0&&Math.floor(G.simMin/60)>=8&&Math.floor(G.simMin/60)<16)arr.push({t:'critical',m:'Solar production ต่ำ',d:now});
+  if(pv>8)arr.push({t:'info',m:'Solar ผลิตสูง '+pv.toFixed(1)+' kW',d:now});
+  if(Math.abs(gp)>3&&!G.gridOff)arr.push({t:'warning',m:'Grid usage สูง',d:now});
+  if(!arr.length)arr.push({t:'info',m:'ระบบทำงานปกติ',d:now});
+  arr.push({t:'info',m:'High Energy Output',d:'07:15'},{t:'warning',m:'Grid voltage fluctuation',d:'เมื่อวาน 14:22'},{t:'info',m:'Battery Full',d:'เมื่อวาน 12:45'});
+  al.innerHTML='';var sh=arr.slice(0,6);
+  for(var i=0;i<sh.length;i++){var a=sh[i],el=document.createElement('div');el.className='ai';el.innerHTML='<span class="adot '+san(a.t)+'"></span><div><div class="atitle">'+san(a.m)+'</div><div class="atime">'+san(a.d)+'</div></div>';al.appendChild(el)}
+  ue('aN',String(sh.length));
+}
+
+// === ECharts ===
+var ec=null,MP=80;
+function initC(){
+  if(typeof echarts==='undefined'){setTimeout(initC,2000);return}
+  ec=echarts.init(document.getElementById('ec'),null,{renderer:'canvas'});
+  ec.setOption({
+    backgroundColor:'transparent',
+    grid:{left:48,right:14,top:28,bottom:28},
+    tooltip:{trigger:'axis',backgroundColor:'#1e293b',borderColor:'#334155',textStyle:{color:'#f1f5f9',fontFamily:'Outfit',fontSize:11},axisPointer:{type:'cross',crossStyle:{color:'#475569'}}},
+    legend:{top:0,right:0,textStyle:{color:'#94a3b8',fontFamily:'Outfit',fontSize:10},itemWidth:10,itemHeight:3,data:['Solar','Consumption','Grid']},
+    xAxis:{type:'category',data:[],axisLine:{lineStyle:{color:'#1e293b'}},axisLabel:{color:'#64748b',fontFamily:'JetBrains Mono',fontSize:9},splitLine:{show:false}},
+    yAxis:{type:'value',axisLine:{show:false},axisLabel:{color:'#64748b',fontFamily:'JetBrains Mono',fontSize:9,formatter:'{value}'},splitLine:{lineStyle:{color:'rgba(148,163,184,.06)'}}},
+    series:[
+      {name:'Solar',type:'line',smooth:true,symbol:'none',lineStyle:{color:'#f59e0b',width:2.5},areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(245,158,11,.2)'},{offset:1,color:'rgba(245,158,11,.01)'}]}},data:[]},
+      {name:'Consumption',type:'line',smooth:true,symbol:'none',lineStyle:{color:'#8b5cf6',width:2},areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(139,92,246,.12)'},{offset:1,color:'rgba(139,92,246,.01)'}]}},data:[]},
+      {name:'Grid',type:'line',smooth:true,symbol:'none',lineStyle:{color:'#3b82f6',width:1.5,type:'dashed'},data:[]}
+    ],animation:true,animationDuration:500
+  });
+  window.addEventListener('resize',function(){if(ec)ec.resize()});
+}
+
+function addC(l,s,c,g){
+  G.labels.push(l);G.dPV.push(+s.toFixed(2));G.dCons.push(+c.toFixed(2));G.dGrid.push(+g.toFixed(2));
+  while(G.labels.length>MP){G.labels.shift();G.dPV.shift();G.dCons.shift();G.dGrid.shift()}
+  if(ec)ec.setOption({xAxis:{data:G.labels},series:[{data:G.dPV},{data:G.dCons},{data:G.dGrid}]});
+}
+
+function fillH(){
+  var ch=Math.floor(G.simMin/60),tmp=1.5;
+  for(var h=0;h<ch;h++){for(var m=0;m<60;m+=15){
+    var oC=G.cloud.f;G.cloud.f=0.85+Math.random()*0.15;
+    var s=calcSolar(h,m);G.cloud.f=oC;
+    var c=0.6;if(h>=6&&h<9)c+=0.8;if(h>=11&&h<14)c+=1.2;if(h>=17&&h<22)c+=1.8;if(h>=10&&h<16)c+=1.0;c+=(Math.random()-0.5)*0.4;
+    var g=Math.max(0,c-s);
+    G.labels.push(String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
+    G.dPV.push(+s.toFixed(2));G.dCons.push(+c.toFixed(2));G.dGrid.push(+g.toFixed(2));
+    G.acc.pv+=s*(15/60);G.acc.load+=c*(15/60);G.acc.grid+=g*(15/60);
+  }}
+  while(G.labels.length>MP){G.labels.shift();G.dPV.shift();G.dCons.shift();G.dGrid.shift()}
+}
+
+function swT(b){document.querySelectorAll('.ctab').forEach(function(t){t.classList.remove('active')});b.classList.add('active')}
+
+// === Main Loop ===
+var lastT=0;
+function loop(ts){
+  if(!lastT)lastT=ts;
+  var dt=ts-lastT;
+  if(G.playing&&dt>=200){
+    // เลื่อนเวลาตาม speed
+    G.simMin+=G.speed;
+    if(G.simMin>=1440)G.simMin=0;
+    updateSimTimeDisplay();
+    tick();
+    lastT=ts;
+  }
+  requestAnimationFrame(loop);
+}
+
+// === Init ===
+document.addEventListener('DOMContentLoaded',function(){
+  // ตั้งเวลาเริ่มเป็นเวลาจริง
+  var now=new Date();
+  G.simMin=now.getHours()*60+now.getMinutes();
+  updateSimTimeDisplay();
+  fillH();initC();
+  setTimeout(function(){
+    if(ec)ec.setOption({xAxis:{data:G.labels},series:[{data:G.dPV},{data:G.dCons},{data:G.dGrid}]});
+  },600);
+  tick();
+  // เริ่ม auto-play
+  G.playing=true;
+  document.getElementById('btnPlay').textContent='⏸ Pause';
+  document.getElementById('btnPlay').classList.add('active');
+  requestAnimationFrame(loop);
+});
+
+// PWA
+if('serviceWorker' in navigator){var sw="self.addEventListener('install',function(e){self.skipWaiting()});self.addEventListener('activate',function(e){e.waitUntil(clients.claim())});self.addEventListener('fetch',function(e){e.respondWith(fetch(e.request).catch(function(){return new Response('Offline')}))})";navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw],{type:'application/javascript'}))).catch(function(){})}
+</script>
+</body>
+</html>

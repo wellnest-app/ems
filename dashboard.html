@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Energy Monitoring Dashboard - ระบบติดตามพลังงานแบบ Real-time">
+    <meta name="theme-color" content="#0a0e17">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Energy Monitor - Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --solar-color: #22c55e; --solar-glow: rgba(34,197,94,0.4); --solar-bg: rgba(34,197,94,0.1);
+            --grid-color: #3b82f6; --grid-glow: rgba(59,130,246,0.4); --grid-bg: rgba(59,130,246,0.1);
+            --battery-color: #f59e0b; --battery-glow: rgba(245,158,11,0.4); --battery-bg: rgba(245,158,11,0.1);
+            --load-color: #ef4444; --load-glow: rgba(239,68,68,0.4); --load-bg: rgba(239,68,68,0.1);
+            --ev-color: #06b6d4; --ev-glow: rgba(6,182,212,0.4); --ev-bg: rgba(6,182,212,0.1);
+            --inverter-color: #a855f7; --inverter-glow: rgba(168,85,247,0.4); --inverter-bg: rgba(168,85,247,0.1);
+            --meter-color: #ec4899; --meter-glow: rgba(236,72,153,0.4); --meter-bg: rgba(236,72,153,0.1);
+            --font-display: 'Outfit', sans-serif; --font-mono: 'Space Mono', monospace;
+            --spacing-xs: 4px; --spacing-sm: 8px; --spacing-md: 16px; --spacing-lg: 24px; --spacing-xl: 32px;
+            --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px;
+            --transition-fast: 150ms ease; --transition-normal: 300ms ease; --transition-slow: 500ms ease;
+            --z-base: 1; --z-flow: 10; --z-device: 20; --z-overlay: 50; --z-header: 100;
+        }
+        [data-theme="dark"] {
+            --bg-primary: #0a0e17; --bg-secondary: #111827; --bg-card: #1a2332;
+            --bg-card-hover: #1f2b3d; --bg-surface: rgba(255,255,255,0.03);
+            --border-color: rgba(255,255,255,0.08); --border-hover: rgba(255,255,255,0.15);
+            --text-primary: #f1f5f9; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+            --shadow-sm: 0 2px 8px rgba(0,0,0,0.3); --shadow-md: 0 4px 16px rgba(0,0,0,0.4);
+            --header-bg: rgba(10,14,23,0.85);
+            --device-bg: rgba(26,35,50,0.9); --device-border: rgba(255,255,255,0.1);
+            --status-active: #22c55e; --status-idle: #64748b;
+        }
+        [data-theme="light"] {
+            --bg-primary: #f0f4f8; --bg-secondary: #e2e8f0; --bg-card: #ffffff;
+            --bg-card-hover: #f8fafc; --bg-surface: rgba(0,0,0,0.02);
+            --border-color: rgba(0,0,0,0.08); --border-hover: rgba(0,0,0,0.15);
+            --text-primary: #0f172a; --text-secondary: #475569; --text-tertiary: #94a3b8;
+            --shadow-sm: 0 2px 8px rgba(0,0,0,0.06); --shadow-md: 0 4px 16px rgba(0,0,0,0.08);
+            --header-bg: rgba(240,244,248,0.85);
+            --device-bg: rgba(255,255,255,0.95); --device-border: rgba(0,0,0,0.1);
+            --status-active: #16a34a; --status-idle: #94a3b8;
+        }
+        *,*::before,*::after { margin:0; padding:0; box-sizing:border-box; }
+        html { font-size:16px; -webkit-text-size-adjust:100%; }
+        body {
+            font-family: var(--font-display); background: var(--bg-primary); color: var(--text-primary);
+            min-height: 100dvh; overflow-x: hidden;
+            transition: background var(--transition-slow), color var(--transition-slow);
+        }
+        body::before {
+            content:''; position:fixed; top:0; left:0; width:100%; height:100%;
+            pointer-events:none; z-index:0; opacity:0.03;
+            background-image: linear-gradient(var(--text-primary) 1px, transparent 1px),
+                linear-gradient(90deg, var(--text-primary) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* === HEADER === */
+        .header {
+            position:fixed; top:0; left:0; right:0; height:56px;
+            background: var(--header-bg); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+            border-bottom: 1px solid var(--border-color);
+            display:flex; align-items:center; justify-content:space-between;
+            padding: 0 var(--spacing-md); z-index: var(--z-header);
+        }
+        .header-left,.header-center,.header-right { display:flex; align-items:center; gap:var(--spacing-sm); }
+        .logo { display:flex; align-items:center; gap:var(--spacing-sm); }
+        .logo-icon {
+            width:32px; height:32px; border-radius:var(--radius-sm);
+            background: linear-gradient(135deg, var(--solar-color), var(--grid-color));
+            display:flex; align-items:center; justify-content:center; font-size:16px;
+            box-shadow: 0 0 12px var(--solar-glow);
+        }
+        .logo-text { font-weight:700; font-size:1.05rem; letter-spacing:-0.02em; }
+        .logo-sub { font-weight:300; font-size:0.65rem; color:var(--text-tertiary); letter-spacing:0.05em; text-transform:uppercase; }
+        .sim-status {
+            display:flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px;
+            background:var(--bg-card); border:1px solid var(--border-color);
+            font-size:0.72rem; font-weight:500; color:var(--text-secondary);
+        }
+        .sim-status-dot { width:7px; height:7px; border-radius:50%; background:var(--status-active); animation:pulse-dot 2s ease-in-out infinite; }
+        @keyframes pulse-dot { 0%,100%{opacity:1;} 50%{opacity:0.5;} }
+        .clock-display { font-family:var(--font-mono); font-size:0.8rem; color:var(--text-secondary); min-width:50px; text-align:right; }
+        .theme-toggle {
+            width:44px; height:24px; border-radius:12px; background:var(--bg-card);
+            border:1px solid var(--border-color); cursor:pointer; display:flex; align-items:center; padding:0 2px;
+            transition: all var(--transition-normal);
+        }
+        .theme-toggle-knob {
+            width:18px; height:18px; border-radius:50%; background:var(--text-primary);
+            transition: transform var(--transition-normal);
+            display:flex; align-items:center; justify-content:center; font-size:10px;
+        }
+        [data-theme="light"] .theme-toggle-knob { transform:translateX(20px); }
+        .btn-icon {
+            width:34px; height:34px; border-radius:var(--radius-sm);
+            border:1px solid var(--border-color); background:var(--bg-card);
+            color:var(--text-secondary); cursor:pointer;
+            display:flex; align-items:center; justify-content:center; font-size:15px;
+        }
+        .btn-icon:hover { border-color:var(--border-hover); color:var(--text-primary); }
+
+        /* === MODE SELECTOR === */
+        .mode-selector {
+            position:fixed; top:56px; left:0; right:0;
+            background:var(--header-bg); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+            border-bottom:1px solid var(--border-color); z-index:calc(var(--z-header) - 1);
+            padding:var(--spacing-sm) var(--spacing-md);
+        }
+        .mode-tabs { display:flex; gap:5px; overflow-x:auto; scrollbar-width:none; }
+        .mode-tabs::-webkit-scrollbar { display:none; }
+        .mode-tab {
+            flex-shrink:0; padding:5px 12px; border-radius:20px;
+            border:1px solid var(--border-color); background:transparent;
+            color:var(--text-secondary); font-family:var(--font-display);
+            font-size:0.73rem; font-weight:500; cursor:pointer;
+            transition: all var(--transition-fast); white-space:nowrap;
+        }
+        .mode-tab:hover { border-color:var(--border-hover); color:var(--text-primary); }
+        .mode-tab.active { background:var(--grid-color); border-color:var(--grid-color); color:#fff; box-shadow:0 0 12px var(--grid-glow); }
+
+        /* === MAIN === */
+        .main-content { padding-top:100px; min-height:100dvh; display:flex; flex-direction:column; position:relative; z-index:var(--z-base); }
+
+        /* === FLOW DIAGRAM === */
+        .flow-area { flex:1; display:flex; align-items:center; justify-content:center; padding:var(--spacing-sm) var(--spacing-md); }
+        .flow-wrapper { width:100%; max-width:900px; position:relative; }
+        .flow-svg { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:var(--z-flow); overflow:visible; }
+        .flow-line { fill:none; stroke-width:2; opacity:0.25; transition:opacity var(--transition-normal); }
+        .flow-line.active { opacity:0.6; }
+        .flow-line.solar { stroke:var(--solar-color); }
+        .flow-line.grid { stroke:var(--grid-color); }
+        .flow-line.battery { stroke:var(--battery-color); }
+        .flow-line.load { stroke:var(--load-color); }
+        .flow-line.ev { stroke:var(--ev-color); }
+        .flow-line.inverter { stroke:var(--inverter-color); }
+        .flow-particle { r:3; opacity:0; }
+        .flow-particle.active { opacity:1; }
+        .flow-particle.solar { fill:var(--solar-color); filter:drop-shadow(0 0 4px var(--solar-color)); }
+        .flow-particle.grid { fill:var(--grid-color); filter:drop-shadow(0 0 4px var(--grid-color)); }
+        .flow-particle.battery { fill:var(--battery-color); filter:drop-shadow(0 0 4px var(--battery-color)); }
+        .flow-particle.load { fill:var(--load-color); filter:drop-shadow(0 0 4px var(--load-color)); }
+        .flow-particle.ev { fill:var(--ev-color); filter:drop-shadow(0 0 4px var(--ev-color)); }
+        .flow-particle.inverter { fill:var(--inverter-color); filter:drop-shadow(0 0 3px var(--inverter-color)); }
+
+        /* === DEVICE GRID === */
+        .flow-grid {
+            display:grid; grid-template-columns:1fr 1fr 1fr; grid-template-rows:auto auto auto auto;
+            gap:var(--spacing-sm); position:relative; z-index:var(--z-device); padding:var(--spacing-sm);
+        }
+        .device-node[data-device="pv"]       { grid-column:2; grid-row:1; }
+        .device-node[data-device="grid"]     { grid-column:1; grid-row:2; }
+        .device-node[data-device="inverter"] { grid-column:2; grid-row:2; }
+        .device-node[data-device="bess"]     { grid-column:3; grid-row:2; }
+        .device-node[data-device="meter"]    { grid-column:2; grid-row:3; }
+        .device-node[data-device="load"]     { grid-column:1; grid-row:4; }
+        .device-node[data-device="ev"]       { grid-column:3; grid-row:4; }
+        .device-node {
+            background:var(--device-bg); border:1px solid var(--device-border);
+            border-radius:var(--radius-md); padding:var(--spacing-sm) var(--spacing-md);
+            text-align:center; transition:all var(--transition-normal);
+            position:relative; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+            min-height:88px; display:flex; flex-direction:column;
+            align-items:center; justify-content:center; gap:2px;
+        }
+        .device-node:hover { transform:translateY(-2px); box-shadow:var(--shadow-md); }
+        .device-node.active-solar { border-color:var(--solar-color); box-shadow:0 0 15px var(--solar-glow), inset 0 0 15px var(--solar-bg); }
+        .device-node.active-grid { border-color:var(--grid-color); box-shadow:0 0 15px var(--grid-glow), inset 0 0 15px var(--grid-bg); }
+        .device-node.active-battery { border-color:var(--battery-color); box-shadow:0 0 15px var(--battery-glow), inset 0 0 15px var(--battery-bg); }
+        .device-node.active-load { border-color:var(--load-color); box-shadow:0 0 15px var(--load-glow), inset 0 0 15px var(--load-bg); }
+        .device-node.active-ev { border-color:var(--ev-color); box-shadow:0 0 15px var(--ev-glow), inset 0 0 15px var(--ev-bg); }
+        .device-node.active-inverter { border-color:var(--inverter-color); box-shadow:0 0 15px var(--inverter-glow), inset 0 0 15px var(--inverter-bg); }
+        .device-node.active-meter { border-color:var(--meter-color); box-shadow:0 0 15px var(--meter-glow), inset 0 0 15px var(--meter-bg); }
+        .device-node.idle-state { opacity:0.45; border-color:var(--device-border); box-shadow:none; }
+        .device-icon { font-size:1.5rem; line-height:1; margin-bottom:1px; }
+        .device-name { font-size:0.65rem; font-weight:600; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; }
+        .device-power { font-family:var(--font-mono); font-size:1.05rem; font-weight:700; color:var(--text-primary); line-height:1.2; }
+        .device-unit { font-size:0.6rem; font-weight:400; color:var(--text-tertiary); }
+        .device-sub { font-size:0.58rem; color:var(--text-tertiary); font-family:var(--font-mono); }
+        .device-status-badge {
+            position:absolute; top:4px; right:6px; font-size:0.5rem;
+            padding:1px 6px; border-radius:8px; font-weight:600; letter-spacing:0.03em;
+        }
+        .badge-active { background:rgba(34,197,94,0.2); color:var(--status-active); }
+        .badge-charging { background:rgba(245,158,11,0.2); color:var(--battery-color); }
+        .badge-discharging { background:rgba(239,68,68,0.2); color:var(--load-color); }
+        .badge-idle { background:rgba(100,116,139,0.15); color:var(--status-idle); }
+        .badge-import { background:rgba(59,130,246,0.2); color:var(--grid-color); }
+        .badge-export { background:rgba(34,197,94,0.2); color:var(--solar-color); }
+        .badge-off { background:rgba(100,116,139,0.1); color:var(--status-idle); }
+
+        /* === SCENARIO BAR === */
+        .scenario-bar { padding:var(--spacing-xs) var(--spacing-md); display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; justify-content:center; flex-wrap:wrap; }
+        .scenario-bar::-webkit-scrollbar { display:none; }
+        .scenario-btn {
+            flex-shrink:0; padding:6px 14px; border-radius:var(--radius-md);
+            border:1px solid var(--border-color); background:var(--bg-card);
+            color:var(--text-secondary); font-family:var(--font-display);
+            font-size:0.73rem; font-weight:500; cursor:pointer;
+            transition:all var(--transition-fast); display:flex; align-items:center; gap:5px; white-space:nowrap;
+        }
+        .scenario-btn:hover { border-color:var(--border-hover); color:var(--text-primary); transform:translateY(-1px); }
+        .scenario-btn.active { border-color:var(--solar-color); color:var(--solar-color); background:var(--solar-bg); }
+
+        /* === SUMMARY CARDS === */
+        .cards-section { padding:var(--spacing-sm) var(--spacing-md) var(--spacing-xl); }
+        .cards-grid { display:grid; grid-template-columns:1fr; gap:var(--spacing-sm); max-width:1200px; margin:0 auto; }
+        .summary-card {
+            background:var(--bg-card); border:1px solid var(--border-color);
+            border-radius:var(--radius-lg); padding:var(--spacing-md);
+            transition:all var(--transition-normal); position:relative; overflow:hidden;
+        }
+        .summary-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; opacity:0.8; }
+        .summary-card:hover { border-color:var(--border-hover); box-shadow:var(--shadow-md); transform:translateY(-1px); }
+        .summary-card.card-solar::before { background:var(--solar-color); }
+        .summary-card.card-grid::before { background:var(--grid-color); }
+        .summary-card.card-battery::before { background:var(--battery-color); }
+        .summary-card.card-load::before { background:var(--load-color); }
+        .summary-card.card-ev::before { background:var(--ev-color); }
+        .summary-card.card-savings::before { background:linear-gradient(90deg, var(--solar-color), var(--grid-color)); }
+        .card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:var(--spacing-sm); }
+        .card-title { display:flex; align-items:center; gap:6px; font-size:0.78rem; font-weight:500; color:var(--text-secondary); }
+        .card-status { font-size:0.62rem; padding:2px 7px; border-radius:10px; font-weight:600; }
+        .card-status.active { background:rgba(34,197,94,0.15); color:var(--status-active); }
+        .card-status.idle { background:rgba(100,116,139,0.15); color:var(--status-idle); }
+        .card-value { font-family:var(--font-mono); font-size:1.5rem; font-weight:700; letter-spacing:-0.02em; color:var(--text-primary); }
+        .card-unit { font-size:0.75rem; font-weight:400; color:var(--text-tertiary); margin-left:3px; }
+        .card-detail { margin-top:var(--spacing-xs); font-size:0.68rem; color:var(--text-tertiary); display:flex; gap:var(--spacing-md); flex-wrap:wrap; }
+        .card-sparkline {
+            margin-top:var(--spacing-sm); height:32px; border-radius:var(--radius-sm);
+            background:var(--bg-surface); border:1px solid var(--border-color);
+            display:flex; align-items:center; justify-content:center; font-size:0.6rem; color:var(--text-tertiary);
+        }
+
+        /* === FOOTER === */
+        .footer { text-align:center; padding:var(--spacing-md); font-size:0.65rem; color:var(--text-tertiary); border-top:1px solid var(--border-color); }
+
+        /* === RESPONSIVE === */
+        @media (min-width:640px) {
+            .cards-grid { grid-template-columns:repeat(2,1fr); }
+            .flow-grid { gap:var(--spacing-md); padding:var(--spacing-md); }
+            .device-node { min-height:100px; }
+            .device-power { font-size:1.2rem; }
+            .device-icon { font-size:1.8rem; }
+        }
+        @media (min-width:1024px) {
+            .cards-grid { grid-template-columns:repeat(3,1fr); }
+            .flow-wrapper { max-width:750px; }
+            .flow-grid { gap:var(--spacing-lg); padding:var(--spacing-lg); }
+            .device-node { min-height:110px; }
+            .device-power { font-size:1.3rem; }
+        }
+        @media (min-width:1280px) {
+            .cards-grid { grid-template-columns:repeat(6,1fr); }
+            .flow-wrapper { max-width:850px; }
+        }
+
+        /* === ANIMATIONS === */
+        @keyframes fadeIn { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:translateY(0);} }
+        @keyframes slideUp { from{opacity:0;transform:translateY(15px);} to{opacity:1;transform:translateY(0);} }
+        .flow-grid .device-node { animation:fadeIn 0.4s ease-out forwards; opacity:0; }
+        .flow-grid .device-node:nth-child(1){animation-delay:.1s;}
+        .flow-grid .device-node:nth-child(2){animation-delay:.15s;}
+        .flow-grid .device-node:nth-child(3){animation-delay:.2s;}
+        .flow-grid .device-node:nth-child(4){animation-delay:.25s;}
+        .flow-grid .device-node:nth-child(5){animation-delay:.3s;}
+        .flow-grid .device-node:nth-child(6){animation-delay:.35s;}
+        .flow-grid .device-node:nth-child(7){animation-delay:.4s;}
+        .cards-grid .summary-card { animation:slideUp 0.4s ease-out forwards; opacity:0; }
+        .cards-grid .summary-card:nth-child(1){animation-delay:.05s;}
+        .cards-grid .summary-card:nth-child(2){animation-delay:.1s;}
+        .cards-grid .summary-card:nth-child(3){animation-delay:.15s;}
+        .cards-grid .summary-card:nth-child(4){animation-delay:.2s;}
+        .cards-grid .summary-card:nth-child(5){animation-delay:.25s;}
+        .cards-grid .summary-card:nth-child(6){animation-delay:.3s;}
+
+        ::-webkit-scrollbar{width:5px;height:5px;}
+        ::-webkit-scrollbar-track{background:transparent;}
+        ::-webkit-scrollbar-thumb{background:var(--border-color);border-radius:3px;}
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">
+                <div class="logo-icon">&#9889;</div>
+                <div><div class="logo-text">Energy Monitor</div><div class="logo-sub">Dashboard v1.0</div></div>
+            </div>
+        </div>
+        <div class="header-center">
+            <div class="sim-status"><div class="sim-status-dot"></div><span id="simStatusText">Simulation</span></div>
+        </div>
+        <div class="header-right">
+            <div class="clock-display" id="clockDisplay">--:--</div>
+            <div class="theme-toggle" id="themeToggle" role="button" tabindex="0" aria-label="Toggle theme">
+                <div class="theme-toggle-knob" id="themeIcon">&#127769;</div>
+            </div>
+            <button class="btn-icon" id="btnSettings" aria-label="Settings">&#9881;</button>
+        </div>
+    </header>
+
+    <nav class="mode-selector">
+        <div class="mode-tabs" id="modeTabs">
+            <button class="mode-tab active" data-mode="all-system">&#9889; All System</button>
+            <button class="mode-tab" data-mode="normal">&#127968; Normal</button>
+            <button class="mode-tab" data-mode="pv-reduce">&#9728;&#65039; PV Reduce</button>
+            <button class="mode-tab" data-mode="peak-shaving">&#128200; Peak Shaving</button>
+            <button class="mode-tab" data-mode="bess-reduce">&#128267; BESS Reduce</button>
+            <button class="mode-tab" data-mode="ev-charging">&#128663; EV Charging</button>
+            <button class="mode-tab" data-mode="bess-charging">&#128268; BESS Charging</button>
+            <button class="mode-tab" data-mode="export-grid">&#128259; Export Grid</button>
+            <button class="mode-tab" data-mode="islanding">&#9888;&#65039; Islanding</button>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <section class="flow-area">
+            <div class="flow-wrapper" id="flowWrapper">
+                <svg class="flow-svg" id="flowSvg" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid meet">
+                    <!-- PV(300,65) Grid(100,230) Inverter(300,230) BESS(500,230) Meter(300,360) Load(100,460) EV(500,460) -->
+                    <path id="path-pv-inv" class="flow-line solar active" d="M 300 95 L 300 200"/>
+                    <path id="path-grid-inv" class="flow-line grid active" d="M 170 230 L 230 230"/>
+                    <path id="path-inv-bess" class="flow-line battery active" d="M 370 230 L 430 230"/>
+                    <path id="path-inv-meter" class="flow-line inverter active" d="M 300 260 L 300 330"/>
+                    <path id="path-meter-load" class="flow-line load active" d="M 250 370 L 150 430"/>
+                    <path id="path-meter-ev" class="flow-line ev" d="M 350 370 L 450 430"/>
+
+                    <!-- PV -> Inverter particles -->
+                    <circle class="flow-particle solar active"><animateMotion dur="1.5s" repeatCount="indefinite" begin="0s"><mpath href="#path-pv-inv"/></animateMotion></circle>
+                    <circle class="flow-particle solar active"><animateMotion dur="1.5s" repeatCount="indefinite" begin="0.5s"><mpath href="#path-pv-inv"/></animateMotion></circle>
+                    <circle class="flow-particle solar active"><animateMotion dur="1.5s" repeatCount="indefinite" begin="1.0s"><mpath href="#path-pv-inv"/></animateMotion></circle>
+                    <!-- Grid -> Inverter particles -->
+                    <circle class="flow-particle grid active"><animateMotion dur="1.2s" repeatCount="indefinite" begin="0s"><mpath href="#path-grid-inv"/></animateMotion></circle>
+                    <circle class="flow-particle grid active"><animateMotion dur="1.2s" repeatCount="indefinite" begin="0.4s"><mpath href="#path-grid-inv"/></animateMotion></circle>
+                    <circle class="flow-particle grid active"><animateMotion dur="1.2s" repeatCount="indefinite" begin="0.8s"><mpath href="#path-grid-inv"/></animateMotion></circle>
+                    <!-- Inverter -> BESS particles -->
+                    <circle class="flow-particle battery active"><animateMotion dur="1.4s" repeatCount="indefinite" begin="0s"><mpath href="#path-inv-bess"/></animateMotion></circle>
+                    <circle class="flow-particle battery active"><animateMotion dur="1.4s" repeatCount="indefinite" begin="0.47s"><mpath href="#path-inv-bess"/></animateMotion></circle>
+                    <circle class="flow-particle battery active"><animateMotion dur="1.4s" repeatCount="indefinite" begin="0.93s"><mpath href="#path-inv-bess"/></animateMotion></circle>
+                    <!-- Inverter -> Meter particles -->
+                    <circle class="flow-particle inverter active"><animateMotion dur="1.3s" repeatCount="indefinite" begin="0s"><mpath href="#path-inv-meter"/></animateMotion></circle>
+                    <circle class="flow-particle inverter active"><animateMotion dur="1.3s" repeatCount="indefinite" begin="0.43s"><mpath href="#path-inv-meter"/></animateMotion></circle>
+                    <circle class="flow-particle inverter active"><animateMotion dur="1.3s" repeatCount="indefinite" begin="0.87s"><mpath href="#path-inv-meter"/></animateMotion></circle>
+                    <!-- Meter -> Load particles -->
+                    <circle class="flow-particle load active"><animateMotion dur="1.4s" repeatCount="indefinite" begin="0s"><mpath href="#path-meter-load"/></animateMotion></circle>
+                    <circle class="flow-particle load active"><animateMotion dur="1.4s" repeatCount="indefinite" begin="0.47s"><mpath href="#path-meter-load"/></animateMotion></circle>
+                    <circle class="flow-particle load active"><animateMotion dur="1.4s" repeatCount="indefinite" begin="0.93s"><mpath href="#path-meter-load"/></animateMotion></circle>
+                    <!-- Meter -> EV particles (off by default) -->
+                    <circle class="flow-particle ev"><animateMotion dur="1.6s" repeatCount="indefinite" begin="0s"><mpath href="#path-meter-ev"/></animateMotion></circle>
+                    <circle class="flow-particle ev"><animateMotion dur="1.6s" repeatCount="indefinite" begin="0.53s"><mpath href="#path-meter-ev"/></animateMotion></circle>
+                    <circle class="flow-particle ev"><animateMotion dur="1.6s" repeatCount="indefinite" begin="1.07s"><mpath href="#path-meter-ev"/></animateMotion></circle>
+                </svg>
+
+                <div class="flow-grid">
+                    <div class="device-node active-solar" data-device="pv">
+                        <span class="device-status-badge badge-active">ACTIVE</span>
+                        <div class="device-icon">&#9728;&#65039;</div>
+                        <div class="device-name">PV Solar</div>
+                        <div class="device-power" id="devPvPower">4.20<span class="device-unit"> kW</span></div>
+                        <div class="device-sub" id="devPvSub">380V &middot; 11.1A</div>
+                    </div>
+                    <div class="device-node active-grid" data-device="grid">
+                        <span class="device-status-badge badge-import">IMPORT</span>
+                        <div class="device-icon">&#9981;</div>
+                        <div class="device-name">Utility Grid</div>
+                        <div class="device-power" id="devGridPower">1.27<span class="device-unit"> kW</span></div>
+                        <div class="device-sub" id="devGridSub">222V &middot; 50Hz</div>
+                    </div>
+                    <div class="device-node active-inverter" data-device="inverter">
+                        <span class="device-status-badge badge-active">ACTIVE</span>
+                        <div class="device-icon">&#128260;</div>
+                        <div class="device-name">Inverter</div>
+                        <div class="device-power" id="devInvPower">5.47<span class="device-unit"> kW</span></div>
+                        <div class="device-sub" id="devInvSub">96% &middot; 42&deg;C</div>
+                    </div>
+                    <div class="device-node active-battery" data-device="bess">
+                        <span class="device-status-badge badge-charging">CHARGING</span>
+                        <div class="device-icon">&#128267;</div>
+                        <div class="device-name">BESS</div>
+                        <div class="device-power" id="devBessPower">72<span class="device-unit"> %</span></div>
+                        <div class="device-sub" id="devBessSub">+1.5 kW &middot; 28&deg;C</div>
+                    </div>
+                    <div class="device-node active-meter" data-device="meter">
+                        <span class="device-status-badge badge-active">ACTIVE</span>
+                        <div class="device-icon">&#128207;</div>
+                        <div class="device-name">Energy Meter</div>
+                        <div class="device-power" id="devMeterPower">3.80<span class="device-unit"> kW</span></div>
+                        <div class="device-sub" id="devMeterSub">PF 0.97 &middot; Net 12.5 kWh</div>
+                    </div>
+                    <div class="device-node active-load" data-device="load">
+                        <span class="device-status-badge badge-active">ACTIVE</span>
+                        <div class="device-icon">&#127968;</div>
+                        <div class="device-name">Load (House)</div>
+                        <div class="device-power" id="devLoadPower">3.80<span class="device-unit"> kW</span></div>
+                        <div class="device-sub" id="devLoadSub">220V &middot; PF 0.95</div>
+                    </div>
+                    <div class="device-node idle-state" data-device="ev">
+                        <span class="device-status-badge badge-off">OFF</span>
+                        <div class="device-icon">&#128663;</div>
+                        <div class="device-name">EV Charger</div>
+                        <div class="device-power" id="devEvPower">--<span class="device-unit"> kW</span></div>
+                        <div class="device-sub" id="devEvSub">Disconnected</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="scenario-bar" id="scenarioBar">
+            <button class="scenario-btn" data-scenario="sunny"><span>&#9728;&#65039;</span><span>วันแดดจัด</span></button>
+            <button class="scenario-btn" data-scenario="rainy"><span>&#127783;&#65039;</span><span>วันฝนตก</span></button>
+            <button class="scenario-btn" data-scenario="blackout"><span>&#9889;</span><span>ไฟดับ</span></button>
+            <button class="scenario-btn" data-scenario="ev-night"><span>&#128664;</span><span>ชาร์จ EV กลางคืน</span></button>
+            <button class="scenario-btn" data-scenario="peak"><span>&#128200;</span><span>Peak Hour</span></button>
+            <button class="scenario-btn" data-scenario="timelapse"><span>&#9200;</span><span>Time-lapse 24hr</span></button>
+        </section>
+
+        <section class="cards-section">
+            <div class="cards-grid" id="cardsGrid">
+                <div class="summary-card card-solar">
+                    <div class="card-header"><div class="card-title"><span>&#9728;&#65039;</span><span>Solar</span></div><span class="card-status active">Active</span></div>
+                    <div class="card-value">4.20<span class="card-unit">kW</span></div>
+                    <div class="card-detail"><span>Today: 18.5 kWh</span><span>Peak: 5.1 kW</span></div>
+                    <div class="card-sparkline">24hr trend (R5)</div>
+                </div>
+                <div class="summary-card card-load">
+                    <div class="card-header"><div class="card-title"><span>&#127968;</span><span>Load</span></div><span class="card-status active">Active</span></div>
+                    <div class="card-value">3.80<span class="card-unit">kW</span></div>
+                    <div class="card-detail"><span>Today: 22.3 kWh</span><span>PF: 0.95</span></div>
+                    <div class="card-sparkline">24hr trend (R5)</div>
+                </div>
+                <div class="summary-card card-battery">
+                    <div class="card-header"><div class="card-title"><span>&#128267;</span><span>Battery</span></div><span class="card-status active">Charging</span></div>
+                    <div class="card-value">72<span class="card-unit">%</span></div>
+                    <div class="card-detail"><span>+1.5 kW</span><span>28&deg;C</span></div>
+                    <div class="card-sparkline">SoC trend (R5)</div>
+                </div>
+                <div class="summary-card card-grid">
+                    <div class="card-header"><div class="card-title"><span>&#9981;</span><span>Grid</span></div><span class="card-status active">Import</span></div>
+                    <div class="card-value">1.27<span class="card-unit">kW</span></div>
+                    <div class="card-detail"><span>4.15 &#3647;/kWh</span><span>50.0 Hz</span></div>
+                    <div class="card-sparkline">24hr trend (R5)</div>
+                </div>
+                <div class="summary-card card-ev">
+                    <div class="card-header"><div class="card-title"><span>&#128663;</span><span>EV</span></div><span class="card-status idle">Off</span></div>
+                    <div class="card-value">--<span class="card-unit">kW</span></div>
+                    <div class="card-detail"><span>EV SoC: --%</span><span>Disconnected</span></div>
+                    <div class="card-sparkline">History (R5)</div>
+                </div>
+                <div class="summary-card card-savings">
+                    <div class="card-header"><div class="card-title"><span>&#128176;</span><span>ประหยัด</span></div></div>
+                    <div class="card-value">76.80<span class="card-unit">&#3647;</span></div>
+                    <div class="card-detail"><span>Self: 78%</span><span>CO2: 9.3 kg</span></div>
+                    <div class="card-sparkline">Savings (R5)</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">Energy Monitoring System v1.0-R2 &middot; Demo Simulation &middot; 2025</footer>
+
+    <script>
+    (function(){
+        'use strict';
+
+        // === Utility Functions ===
+        function sanitizeHTML(s){if(typeof s!=='string')return String(s);var m={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'};return s.replace(/[&<>"']/g,function(c){return m[c];});}
+        function formatNumber(n,d){d=d===undefined?2:d;if(typeof n!=='number'||isNaN(n))return'--';return n.toFixed(d);}
+        function clamp(v,mn,mx){return Math.min(Math.max(v,mn),mx);}
+        function lerp(a,b,t){return a+(b-a)*t;}
+        function randomInRange(mn,mx){return Math.random()*(mx-mn)+mn;}
+
+        // === Flow Controller (R2) ===
+        var FlowController = {
+            _flows: {},
+            init: function(){
+                var defs = [
+                    {id:'pv-inv',pathId:'path-pv-inv',color:'solar'},
+                    {id:'grid-inv',pathId:'path-grid-inv',color:'grid'},
+                    {id:'inv-bess',pathId:'path-inv-bess',color:'battery'},
+                    {id:'inv-meter',pathId:'path-inv-meter',color:'inverter'},
+                    {id:'meter-load',pathId:'path-meter-load',color:'load'},
+                    {id:'meter-ev',pathId:'path-meter-ev',color:'ev'}
+                ];
+                var self=this;
+                defs.forEach(function(d){
+                    var el=document.getElementById(d.pathId);
+                    if(el) self._flows[d.id]={el:el,color:d.color,direction:'forward',active:el.classList.contains('active'),power:0};
+                });
+            },
+            setFlowState: function(fid,active){
+                var f=this._flows[fid]; if(!f)return;
+                f.active=active;
+                if(active) f.el.classList.add('active'); else f.el.classList.remove('active');
+                var svg=document.getElementById('flowSvg'); if(!svg)return;
+                var ref='#'+f.el.id;
+                svg.querySelectorAll('.flow-particle').forEach(function(p){
+                    var mp=p.querySelector('animateMotion mpath');
+                    if(mp&&mp.getAttribute('href')===ref){
+                        if(active) p.classList.add('active'); else p.classList.remove('active');
+                    }
+                });
+            },
+            setFlowDirection: function(fid,dir){
+                var f=this._flows[fid]; if(!f)return;
+                f.direction=dir;
+                var svg=document.getElementById('flowSvg'); if(!svg)return;
+                var ref='#'+f.el.id;
+                svg.querySelectorAll('.flow-particle').forEach(function(p){
+                    var am=p.querySelector('animateMotion');
+                    var mp=p.querySelector('animateMotion mpath');
+                    if(mp&&mp.getAttribute('href')===ref&&am){
+                        if(dir==='reverse'){am.setAttribute('keyPoints','1;0');am.setAttribute('keyTimes','0;1');}
+                        else{am.removeAttribute('keyPoints');am.removeAttribute('keyTimes');}
+                    }
+                });
+            },
+            setAllFlows: function(cfg){
+                var self=this;
+                Object.keys(cfg).forEach(function(k){
+                    var c=cfg[k];
+                    if(c.active!==undefined) self.setFlowState(k,c.active);
+                    if(c.direction) self.setFlowDirection(k,c.direction);
+                });
+            }
+        };
+
+        // === Device Controller (R2) ===
+        var DeviceController = {
+            setDeviceState: function(did,st){
+                var n=document.querySelector('.device-node[data-device="'+did+'"]'); if(!n)return;
+                if(st.power!==undefined){
+                    var pe=n.querySelector('.device-power');
+                    if(pe) pe.innerHTML=sanitizeHTML(String(st.power))+'<span class="device-unit"> '+sanitizeHTML(st.unit||'kW')+'</span>';
+                }
+                if(st.sub!==undefined){var se=n.querySelector('.device-sub');if(se)se.textContent=st.sub;}
+                if(st.badgeText!==undefined||st.badgeClass!==undefined){
+                    var b=n.querySelector('.device-status-badge');
+                    if(b){if(st.badgeText!==undefined)b.textContent=st.badgeText;if(st.badgeClass!==undefined)b.className='device-status-badge '+st.badgeClass;}
+                }
+                if(st.activeClass!==undefined){
+                    ['active-solar','active-grid','active-battery','active-load','active-ev','active-inverter','active-meter','idle-state'].forEach(function(c){n.classList.remove(c);});
+                    if(st.activeClass)n.classList.add(st.activeClass);
+                }
+            }
+        };
+
+        // === Theme Controller ===
+        var ThemeController = {
+            _t:'dark',
+            init:function(){
+                var s=localStorage.getItem('energy-dashboard-theme');
+                if(s==='light'||s==='dark')this._t=s;
+                this.apply(); this.bind();
+            },
+            toggle:function(){this._t=this._t==='dark'?'light':'dark';this.apply();localStorage.setItem('energy-dashboard-theme',this._t);},
+            apply:function(){
+                document.documentElement.setAttribute('data-theme',this._t);
+                var i=document.getElementById('themeIcon');
+                if(i)i.textContent=this._t==='dark'?'\u{1F319}':'\u{2600}\u{FE0F}';
+                var m=document.querySelector('meta[name="theme-color"]');
+                if(m)m.setAttribute('content',this._t==='dark'?'#0a0e17':'#f0f4f8');
+            },
+            bind:function(){
+                var self=this; var tg=document.getElementById('themeToggle');
+                if(tg){tg.addEventListener('click',function(){self.toggle();});
+                tg.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();self.toggle();}});}
+            }
+        };
+
+        // === Clock ===
+        var ClockController = {
+            _el:null,
+            init:function(){this._el=document.getElementById('clockDisplay');this.update();var s=this;setInterval(function(){s.update();},1000);},
+            update:function(){if(!this._el)return;var n=new Date();this._el.textContent=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');}
+        };
+
+        // === Mode Controller (พร้อม demo flow switching) ===
+        var ModeController = {
+            _mode:'all-system', _tabs:null,
+            init:function(){this._tabs=document.querySelectorAll('.mode-tab');this.bind();},
+            setMode:function(m){
+                this._mode=m;
+                this._tabs.forEach(function(t){t.classList.toggle('active',t.getAttribute('data-mode')===m);});
+                this._demo(m);
+            },
+            bind:function(){var s=this;this._tabs.forEach(function(t){t.addEventListener('click',function(){var m=this.getAttribute('data-mode');if(m)s.setMode(m);});});},
+            _demo:function(mode){
+                // Flow configs สำหรับแต่ละ mode
+                var cfgs={
+                    'all-system':{'pv-inv':{active:true},'grid-inv':{active:true,direction:'forward'},'inv-bess':{active:true,direction:'forward'},'inv-meter':{active:true},'meter-load':{active:true},'meter-ev':{active:false}},
+                    'normal':{'pv-inv':{active:false},'grid-inv':{active:true,direction:'forward'},'inv-bess':{active:false},'inv-meter':{active:true},'meter-load':{active:true},'meter-ev':{active:false}},
+                    'pv-reduce':{'pv-inv':{active:true},'grid-inv':{active:true,direction:'forward'},'inv-bess':{active:false},'inv-meter':{active:true},'meter-load':{active:true},'meter-ev':{active:false}},
+                    'peak-shaving':{'pv-inv':{active:true},'grid-inv':{active:true,direction:'forward'},'inv-bess':{active:true,direction:'reverse'},'inv-meter':{active:true},'meter-load':{active:true},'meter-ev':{active:false}},
+                    'bess-reduce':{'pv-inv':{active:false},'grid-inv':{active:false},'inv-bess':{active:true,direction:'reverse'},'inv-meter':{active:true},'meter-load':{active:true},'meter-ev':{active:false}},
+                    'ev-charging':{'pv-inv':{active:true},'grid-inv':{active:true,direction:'forward'},'inv-bess':{active:false},'inv-meter':{active:true},'meter-load':{active:true},'meter-ev':{active:true}},
+                    'bess-charging':{'pv-inv':{active:true},'grid-inv':{active:true,direction:'forward'},'inv-bess':{active:true,direction:'forward'},'inv-meter':{active:true},'meter-load':{active:true},'meter-ev':{active:false}},
+                    'export-grid':{'pv-inv':{active:true},'grid-inv':{active:true,direction:'reverse'},'inv-bess':{active:false},'inv-meter':{active:true},'meter-load':{active:true},'meter-ev':{active:false}},
+                    'islanding':{'pv-inv':{active:true},'grid-inv':{active:false},'inv-bess':{active:true,direction:'reverse'},'inv-meter':{active:true},'meter-load':{active:true},'meter-ev':{active:false}}
+                };
+                var cfg=cfgs[mode]; if(cfg) FlowController.setAllFlows(cfg);
+
+                // Device states ตาม mode
+                var D=DeviceController;
+                // Reset ก่อน
+                D.setDeviceState('pv',{power:'4.20',unit:'kW',sub:'380V \u00B7 11.1A',badgeText:'ACTIVE',badgeClass:'badge-active',activeClass:'active-solar'});
+                D.setDeviceState('grid',{power:'1.27',unit:'kW',sub:'222V \u00B7 50Hz',badgeText:'IMPORT',badgeClass:'badge-import',activeClass:'active-grid'});
+                D.setDeviceState('inverter',{power:'5.47',unit:'kW',sub:'96% \u00B7 42\u00B0C',badgeText:'ACTIVE',badgeClass:'badge-active',activeClass:'active-inverter'});
+                D.setDeviceState('bess',{power:'72',unit:'%',sub:'+1.5 kW \u00B7 28\u00B0C',badgeText:'CHARGING',badgeClass:'badge-charging',activeClass:'active-battery'});
+                D.setDeviceState('meter',{power:'3.80',unit:'kW',sub:'PF 0.97 \u00B7 Net 12.5 kWh',badgeText:'ACTIVE',badgeClass:'badge-active',activeClass:'active-meter'});
+                D.setDeviceState('load',{power:'3.80',unit:'kW',sub:'220V \u00B7 PF 0.95',badgeText:'ACTIVE',badgeClass:'badge-active',activeClass:'active-load'});
+                D.setDeviceState('ev',{power:'--',unit:'kW',sub:'Disconnected',badgeText:'OFF',badgeClass:'badge-off',activeClass:'idle-state'});
+
+                // Override ตาม mode
+                if(mode==='normal'){
+                    D.setDeviceState('pv',{power:'0.00',sub:'0V \u00B7 0A',badgeText:'OFF',badgeClass:'badge-off',activeClass:'idle-state'});
+                    D.setDeviceState('bess',{power:'--',unit:'%',sub:'Idle',badgeText:'IDLE',badgeClass:'badge-idle',activeClass:'idle-state'});
+                    D.setDeviceState('grid',{power:'3.80',sub:'222V \u00B7 50Hz'});
+                    D.setDeviceState('inverter',{power:'3.80',sub:'Grid-only'});
+                } else if(mode==='peak-shaving'){
+                    D.setDeviceState('bess',{power:'58',unit:'%',sub:'-1.8 kW \u00B7 Discharge',badgeText:'DISCHARGE',badgeClass:'badge-discharging',activeClass:'active-battery'});
+                    D.setDeviceState('grid',{power:'2.00',sub:'222V \u00B7 Limited'});
+                    D.setDeviceState('load',{power:'4.50',sub:'220V \u00B7 Peak'});
+                } else if(mode==='bess-reduce'){
+                    D.setDeviceState('pv',{power:'0.00',sub:'Night',badgeText:'OFF',badgeClass:'badge-off',activeClass:'idle-state'});
+                    D.setDeviceState('grid',{power:'0.00',sub:'Standby',badgeText:'STANDBY',badgeClass:'badge-idle',activeClass:'idle-state'});
+                    D.setDeviceState('bess',{power:'65',unit:'%',sub:'-2.5 kW \u00B7 Discharge',badgeText:'DISCHARGE',badgeClass:'badge-discharging',activeClass:'active-battery'});
+                    D.setDeviceState('inverter',{power:'2.50',sub:'BESS-only'});
+                } else if(mode==='ev-charging'){
+                    D.setDeviceState('ev',{power:'7.00',unit:'kW',sub:'SoC 45% \u00B7 Charging',badgeText:'CHARGING',badgeClass:'badge-charging',activeClass:'active-ev'});
+                    D.setDeviceState('load',{power:'10.80',sub:'220V \u00B7 +EV'});
+                    D.setDeviceState('grid',{power:'5.10',sub:'222V \u00B7 High demand'});
+                } else if(mode==='bess-charging'){
+                    D.setDeviceState('bess',{power:'35',unit:'%',sub:'+2.0 kW \u00B7 Charging',badgeText:'CHARGING',badgeClass:'badge-charging',activeClass:'active-battery'});
+                } else if(mode==='export-grid'){
+                    D.setDeviceState('pv',{power:'5.10',sub:'Peak output'});
+                    D.setDeviceState('grid',{power:'1.40',sub:'222V \u00B7 Export',badgeText:'EXPORT',badgeClass:'badge-export'});
+                    D.setDeviceState('inverter',{power:'5.10',sub:'Full output'});
+                } else if(mode==='islanding'){
+                    D.setDeviceState('grid',{power:'0.00',sub:'DISCONNECTED',badgeText:'OFFLINE',badgeClass:'badge-off',activeClass:'idle-state'});
+                    D.setDeviceState('bess',{power:'80',unit:'%',sub:'-1.2 kW \u00B7 Backup',badgeText:'DISCHARGE',badgeClass:'badge-discharging',activeClass:'active-battery'});
+                    D.setDeviceState('load',{power:'2.50',sub:'220V \u00B7 Reduced'});
+                    D.setDeviceState('inverter',{power:'3.70',sub:'Island mode'});
+                }
+            }
+        };
+
+        // === Scenario Controller ===
+        var ScenarioController = {
+            _cur:null,_btns:null,
+            init:function(){this._btns=document.querySelectorAll('.scenario-btn');this.bind();},
+            set:function(s){this._cur=this._cur===s?null:s;var c=this._cur;this._btns.forEach(function(b){b.classList.toggle('active',b.getAttribute('data-scenario')===c);});},
+            bind:function(){var self=this;this._btns.forEach(function(b){b.addEventListener('click',function(){var s=this.getAttribute('data-scenario');if(s)self.set(s);});});}
+        };
+
+        // === Init ===
+        function initApp(){
+            ThemeController.init();
+            ClockController.init();
+            FlowController.init();
+            ModeController.init();
+            ScenarioController.init();
+            console.log('[Energy Monitor] v1.0-R2 initialized');
+        }
+        if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initApp);
+        else initApp();
+
+        window.EnergyUtils={sanitizeHTML:sanitizeHTML,formatNumber:formatNumber,clamp:clamp,lerp:lerp,randomInRange:randomInRange};
+        window.FlowController=FlowController;
+        window.DeviceController=DeviceController;
+    })();
+    </script>
+</body>
+</html>
